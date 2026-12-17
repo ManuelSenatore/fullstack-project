@@ -1,0 +1,66 @@
+
+stages:
+  - validate
+  - build
+  - test
+
+# Configurazione condivisa dei job Node.js
+.node_job:
+  image: node:22
+  before_script:
+    - npm install -g pnpm@10.33.0
+
+# Controllo TypeScript del backend
+backend_check:
+  extends: .node_job
+  stage: validate
+  script:
+    - cd fullstack-api
+    - pnpm install --frozen-lockfile
+    - pnpm exec tsc --noEmit
+
+# Build del frontend React
+frontend_build:
+  extends: .node_job
+  stage: build
+  script:
+    - cd fullstack-client
+    - pnpm install --frozen-lockfile
+    - pnpm build
+  artifacts:
+    paths:
+      - fullstack-client/dist/
+    expire_in: 1 week
+
+
+backend_integration_tests:
+  extends: .node_job
+  stage: test
+
+  services:
+    - name: postgres:17
+      alias: postgres
+
+  variables:
+    NODE_ENV: test
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: test_password
+    POSTGRES_DB: fullstack_test_db
+
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    DB_NAME: fullstack_test_db
+    DB_USER: postgres
+    DB_PASSWORD: test_password
+
+    JWT_SECRET: ci_test_secret_only_not_for_production_123456
+    PGPASSWORD: test_password
+
+  script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends postgresql-client
+    - cd fullstack-api
+    - pnpm install --frozen-lockfile
+    - until pg_isready -h postgres -U postgres -d fullstack_test_db; do sleep 2; done
+    - psql -h postgres -U postgres -d fullstack_test_db -v ON_ERROR_STOP=1 -f ../database/init.sql
+    - pnpm exec vitest run src/tests/refresh.test.ts

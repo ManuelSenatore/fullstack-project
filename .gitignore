@@ -1,0 +1,22 @@
+
+# Variabili d'ambiente e segreti
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Dipendenze
+**/node_modules/
+
+# File compilati
+**/dist/
+**/coverage/
+
+# Log
+*.log
+
+# File del sistema operativo
+.DS_Store
+Thumbs.db
